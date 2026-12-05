@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>سرورهای L2TP/IPsec | @vpnclientpro3</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;700;800&display=swap');
+
+        :root {
+            --bg-dark: #090d16;
+            --card-bg: rgba(17, 25, 40, 0.78);
+            --border-glass: rgba(255, 255, 255, 0.1);
+            --accent-cyan: #00f2fe;
+            --accent-blue: #4facfe;
+            --accent-purple: #a855f7;
+            --accent-green: #10b981;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Vazirmatn', Tahoma, sans-serif;
+            background-color: var(--bg-dark);
+            background-image: 
+                radial-gradient(circle at 15% 15%, rgba(79, 172, 254, 0.15) 0%, transparent 40%),
+                radial-gradient(circle at 85% 85%, rgba(168, 85, 247, 0.15) 0%, transparent 40%);
+            color: var(--text-main);
+            min-height: 100vh;
+            padding: 20px 15px 40px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .container {
+            max-width: 720px;
+            width: 100%;
+        }
+
+        /* هدر و آیدی کانال بالا */
+        .top-header {
+            text-align: center;
+            margin-bottom: 22px;
+        }
+
+        .channel-pill {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            background: linear-gradient(135deg, rgba(0, 136, 204, 0.25), rgba(0, 242, 254, 0.2));
+            border: 1px solid rgba(0, 242, 254, 0.45);
+            color: #fff;
+            text-decoration: none;
+            padding: 9px 22px;
+            border-radius: 50px;
+            font-size: 15px;
+            font-weight: 700;
+            direction: ltr;
+            box-shadow: 0 0 20px rgba(0, 242, 254, 0.25);
+            transition: all 0.25s ease;
+        }
+
+        .channel-pill:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 28px rgba(0, 242, 254, 0.45);
+            background: linear-gradient(135deg, rgba(0, 136, 204, 0.4), rgba(0, 242, 254, 0.35));
+        }
+
+        /* نوار وضعیت آپدیت خودکار */
+        .auto-update-bar {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            background: rgba(16, 185, 129, 0.12);
+            border: 1px solid rgba(16, 185, 129, 0.35);
+            color: #6ee7b7;
+            padding: 8px 16px;
+            border-radius: 12px;
+            font-size: 13px;
+            margin-top: 14px;
+            backdrop-filter: blur(8px);
+        }
+
+        .pulse-dot {
+            width: 9px;
+            height: 9px;
+            background-color: #10b981;
+            border-radius: 50%;
+            box-shadow: 0 0 8px #10b981;
+            animation: pulse 1.6s infinite;
+            flex-shrink: 0;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(0.95); opacity: 1; }
+            50% { transform: scale(1.35); opacity: 0.5; }
+            100% { transform: scale(0.95); opacity: 1; }
+        }
+
+        /* بخش دو دایره چرخشی (نامحدود و L2TP) */
+        .spinners-wrapper {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 32px;
+            margin: 26px 0;
+            flex-wrap: wrap;
+        }
+
+        .orbital-badge {
+            position: relative;
+            width: 132px;
+            height: 132px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-radius: 50%;
+            background: var(--card-bg);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.4);
+        }
+
+        .orbital-badge::before {
+            content: '';
+            position: absolute;
+            inset: -4px;
+            border-radius: 50%;
+            padding: 4px;
+            background: conic-gradient(from 0deg, transparent 15%, var(--accent-cyan), var(--accent-blue), var(--accent-purple), transparent 85%);
+            -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            -webkit-mask-composite: xor;
+            mask-composite: exclude;
+            animation: spinRight 2.8s linear infinite;
+        }
+
+        .orbital-badge::after {
+            content: '';
+            position: absolute;
+            inset: 6px;
+            border-radius: 50%;
+            border: 2px dashed rgba(0, 242, 254, 0.35);
+            animation: spinLeft 7s linear infinite;
+        }
+
+        .orbital-badge.l2tp-badge::before {
+            background: conic-gradient(from 180deg, transparent 15%, #f59e0b, #ec4899, #8b5cf6, transparent 85%);
+            animation: spinLeft 3s linear infinite;
+        }
+
+        .orbital-badge.l2tp-badge::after {
+            border-color: rgba(236, 72, 153, 0.35);
+            animation: spinRight 7s linear infinite;
+        }
+
+        .badge-inner {
+            position: relative;
+            z-index: 2;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 3px;
+        }
+
+        .badge-icon {
+            font-size: 26px;
+            font-weight: 800;
+            line-height: 1;
+            background: linear-gradient(135deg, #00f2fe, #4facfe);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .l2tp-badge .badge-icon {
+            font-size: 20px;
+            direction: ltr;
+            background: linear-gradient(135deg, #fbbf24, #f472b6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .badge-label {
+            font-size: 13px;
+            font-weight: 700;
+            color: #e2e8f0;
+        }
+
+        .badge-sub {
+            font-size: 10.5px;
+            color: var(--text-muted);
+        }
+
+        @keyframes spinRight {
+            100% { transform: rotate(360deg); }
+        }
+
+        @keyframes spinLeft {
+            100% { transform: rotate(-360deg); }
+        }
+
+        /* کارت‌ها */
+        .glass-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border-glass);
+            border-radius: 16px;
+            padding: 18px;
+            margin-bottom: 22px;
+            backdrop-filter: blur(12px);
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        .card-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--accent-cyan);
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        /* بخش برنامه‌های مورد اجرا */
+        .apps-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 12px;
+        }
+
+        .app-card {
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            padding: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            transition: border-color 0.2s, transform 0.15s;
+        }
+
+        .app-card:hover {
+            border-color: rgba(0, 242, 254, 0.45);
+            transform: translateY(-2px);
+        }
+
+        .app-details {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .app-name {
+            font-size: 15px;
+            font-weight: 800;
+            color: #fff;
+            direction: ltr;
+            text-align: right;
+        }
+
+        .app-source {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .download-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: linear-gradient(135deg, #0ea5e9, #2563eb);
+            color: #fff;
+            text-decoration: none;
+            padding: 8px 14px;
+            border-radius: 9px;
+            font-size: 12.5px;
+            font-weight: 700;
+            flex-shrink: 0;
+            box-shadow: 0 4px 12px rgba(14, 165, 233, 0.3);
+            transition: all 0.2s ease;
+        }
+
+        .download-btn.play-store {
+            background: linear-gradient(135deg, #10b981, #059669);
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+        }
+
+        .download-btn:hover {
+            transform: scale(1.03);
+            filter: brightness(1.1);
+        }
+
+        /* کارت اطلاعات اتصال ثابت */
+        .cred-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+            gap: 10px;
+        }
+
+        .cred-item {
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 10px;
+            padding: 10px 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .cred-info {
+            text-align: left;
+            direction: ltr;
+        }
+
+        .cred-key {
+            font-size: 11px;
+            color: var(--text-muted);
+            display: block;
+        }
+
+        .cred-val {
+            font-size: 14px;
+            font-weight: 700;
+            color: #fff;
+            font-family: monospace;
+        }
+
+        /* بخش لیست سرورها */
+        .country-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-bottom: 12px;
+            margin-bottom: 14px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .country-title {
+            font-size: 16px;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .server-count {
+            background: rgba(79, 172, 254, 0.15);
+            color: var(--accent-cyan);
+            border: 1px solid rgba(79, 172, 254, 0.3);
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .server-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+            gap: 10px;
+        }
+
+        .server-row {
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.07);
+            border-radius: 10px;
+            padding: 10px 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            transition: border-color 0.2s, transform 0.15s;
+        }
+
+        .server-row:hover {
+            border-color: rgba(0, 242, 254, 0.4);
+            transform: translateY(-1px);
+        }
+
+        .server-address {
+            font-family: monospace;
+            font-size: 13.5px;
+            color: #e2e8f0;
+            direction: ltr;
+            user-select: all;
+            -webkit-user-select: all;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            cursor: pointer;
+        }
+
+        .copy-btn {
+            background: linear-gradient(135deg, #2563eb, #3b82f6);
+            color: #fff;
+            border: none;
+            padding: 7px 13px;
+            border-radius: 7px;
+            font-family: inherit;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            flex-shrink: 0;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+            transition: all 0.2s;
+        }
+
+        .copy-btn:hover {
+            background: linear-gradient(135deg, #1d4ed8, #2563eb);
+        }
+
+        .copy-btn.copied {
+            background: linear-gradient(135deg, #059669, #10b981);
+        }
+
+        .copy-mini {
+            background: rgba(255, 255, 255, 0.1);
+            color: #cbd5e1;
+            border: none;
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-family: inherit;
+            cursor: pointer;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+            transition: 0.2s;
+        }
+
+        .copy-mini:hover {
+            background: rgba(0, 242, 254, 0.25);
+            color: #fff;
+        }
+
+        .copy-mini.copied {
+            background: #10b981;
+            color: #fff;
+        }
+
+        /* فوتر و آیدی کانال پایین صفحه */
+        .bottom-footer {
+            text-align: center;
+            margin-top: 28px;
+            padding-top: 20px;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .footer-note {
+            font-size: 12.5px;
+            color: var(--text-muted);
+            margin-bottom: 14px;
+        }
+
+        /* اعلان شناور کپی */
+        .toast {
+            position: fixed;
+            bottom: 22px;
+            left: 50%;
+            transform: translateX(-50%) translateY(80px);
+            background: #10b981;
+            color: #fff;
+            padding: 10px 22px;
+            border-radius: 50px;
+            font-size: 13.5px;
+            font-weight: 700;
+            box-shadow: 0 6px 20px rgba(16, 185, 129, 0.4);
+            opacity: 0;
+            transition: all 0.3s ease;
+            z-index: 999;
+            pointer-events: none;
+        }
+
+        .toast.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- آیدی کانال در بالای صفحه -->
+    <header class="top-header">
+        <a href="https://t.me/vpnclientpro3" target="_blank" class="channel-pill">
+            <span>✈️ @vpnclientpro3</span>
+        </a>
+
+        <div class="auto-update-bar">
+            <span class="pulse-dot"></span>
+            <span>🔄 وضعیت سایت: <b>آپدیت خودکار سرورها فعال است</b> | آخرین همگام‌سازی: <span id="syncTime">هم‌اکنون</span></span>
+        </div>
+    </header>
+
+    <!-- دو دایره چرخشی: نامحدود و L2TP -->
+    <section class="spinners-wrapper">
+        <div class="orbital-badge">
+            <div class="badge-inner">
+                <span class="badge-icon">∞</span>
+                <span class="badge-label">ترافیک نامحدود</span>
+                <span class="badge-sub">پرقدرت و پایدار</span>
+            </div>
+        </div>
+
+        <div class="orbital-badge l2tp-badge">
+            <div class="badge-inner">
+                <span class="badge-icon">L2TP</span>
+                <span class="badge-label">L2TP / IPsec</span>
+                <span class="badge-sub">اتصال سریع و آسان</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- برنامه‌های مورد اجرا -->
+    <section class="glass-card">
+        <div class="card-title">
+            <span>📲 برنامه‌های مورد اجرا (کلاینت‌های پیشنهادی)</span>
+        </div>
+        <div class="apps-grid">
+            <div class="app-card">
+                <div class="app-details">
+                    <span class="app-name">TunnelForge</span>
+                    <span class="app-source">نسخه مستقیم از کانال تلگرام</span>
+                </div>
+                <a href="https://t.me/vpnAndroid_2/1146" target="_blank" class="download-btn">
+                    <span>✈️ دانلود</span>
+                </a>
+            </div>
+
+            <div class="app-card">
+                <div class="app-details">
+                    <span class="app-name">L2TP Client VPN</span>
+                    <span class="app-source">دانلود از Google Play</span>
+                </div>
+                <a href="https://play.google.com/store/apps/details?id=org.naruworks.l2tpvpn" target="_blank" class="download-btn play-store">
+                    <span>▶️ گوگل‌پلی</span>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- مشخصات ورود مشترک -->
+    <section class="glass-card">
+        <div class="card-title">
+            <span>🔐 مشخصات اتصال (برای همه سرورها یکسان است)</span>
+        </div>
+        <div class="cred-grid">
+            <div class="cred-item">
+                <div class="cred-info">
+                    <span class="cred-key">Protocol</span>
+                    <span class="cred-val">L2TP/IPsec</span>
+                </div>
+                <button type="button" class="copy-mini" data-copy="L2TP/IPsec">کپی</button>
+            </div>
+            <div class="cred-item">
+                <div class="cred-info">
+                    <span class="cred-key">Username</span>
+                    <span class="cred-val">vpn</span>
+                </div>
+                <button type="button" class="copy-mini" data-copy="vpn">کپی</button>
+            </div>
+            <div class="cred-item">
+                <div class="cred-info">
+                    <span class="cred-key">Password</span>
+                    <span class="cred-val">vpn</span>
+                </div>
+                <button type="button" class="copy-mini" data-copy="vpn">کپی</button>
+            </div>
+            <div class="cred-item">
+                <div class="cred-info">
+                    <span class="cred-key">IPsec Pre-shared Key</span>
+                    <span class="cred-val">vpn</span>
+                </div>
+                <button type="button" class="copy-mini" data-copy="vpn">کپی</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- سرورهای ژاپن -->
+    <section class="glass-card">
+        <div class="country-header">
+            <div class="country-title">
+                <span>🇯🇵 سرورهای ژاپن (Japan)</span>
+            </div>
+            <span class="server-count" id="jpCount">19 سرور</span>
+        </div>
+        <div class="server-list" id="jpList"></div>
+    </section>
+
+    <!-- سرورهای کرواسی -->
+    <section class="glass-card">
+        <div class="country-header">
+            <div class="country-title">
+                <span>🇭🇷 سرورهای کرواسی (Croatia)</span>
+            </div>
+            <span class="server-count" id="hrCount">17 سرور</span>
+        </div>
+        <div class="server-list" id="hrList"></div>
+    </section>
+
+    <!-- آیدی کانال در پایین صفحه -->
+    <footer class="bottom-footer">
+        <p class="footer-note">لیست سرورها به صورت خودکار بروزرسانی می‌شود • جهت دریافت جدیدترین سرورها عضو کانال شوید</p>
+        <a href="https://t.me/vpnclientpro3" target="_blank" class="channel-pill">
+            <span>✈️ @vpnclientpro3</span>
+        </a>
+    </footer>
+</div>
+
+<div class="toast" id="toast">✅ کپی شد!</div>
+
+<script>
+    const japanServers = [
+        "public-vpn-227.opengw.net",
+        "public-vpn-218.opengw.net",
+        "219.100.37.117",
+        "219.100.37.212",
+        "219.100.37.4",
+        "219.100.37.218",
+        "219.100.37.7",
+        "219.100.37.82",
+        "219.100.37.204",
+        "219.100.37.161",
+        "219.100.37.116",
+        "219.100.37.124",
+        "180.197.114.104",
+        "219.100.37.19",
+        "217.138.212.62",
+        "219.100.37.99",
+        "115.179.206.241",
+        "219.100.37.102",
+        "103.152.178.63"
+    ];
+
+    const croatiaServers = [
+        "150.40.105.24",
+        "150.40.105.23",
+        "150.40.105.20",
+        "150.40.105.13",
+        "150.40.105.3",
+        "150.40.105.9",
+        "150.40.105.12",
+        "150.40.105.10",
+        "150.40.105.18",
+        "150.40.105.19",
+        "150.40.105.22",
+        "150.40.105.8",
+        "150.40.105.5",
+        "150.40.105.4",
+        "150.40.105.14",
+        "150.40.105.7",
+        "150.40.105.16"
+    ];
+
+    function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '0';
+        ta.style.left = '0';
+        ta.style.width = '2em';
+        ta.style.height = '2em';
+        ta.style.padding = '0';
+        ta.style.border = 'none';
+        ta.style.outline = 'none';
+        ta.style.boxShadow = 'none';
+        ta.style.background = 'transparent';
+        ta.style.opacity = '0.01';
+        document.body.appendChild(ta);
+
+        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+        if (isIOS) {
+            const range = document.createRange();
+            range.selectNodeContents(ta);
+            const selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+            ta.setSelectionRange(0, 999999);
+        } else {
+            ta.focus();
+            ta.select();
+        }
+
+        let success = false;
+        try {
+            success = document.execCommand('copy');
+        } catch (err) {
+            success = false;
+        }
+        document.body.removeChild(ta);
+        return success;
+    }
+
+    function copyText(text, btn) {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            navigator.clipboard.writeText(text)
+                .then(() => showCopied(btn, text))
+                .catch(() => {
+                    if (fallbackCopy(text)) {
+                        showCopied(btn, text);
+                    } else {
+                        showManualCopy(text);
+                    }
+                });
+        } else {
+            if (fallbackCopy(text)) {
+                showCopied(btn, text);
+            } else {
+                showManualCopy(text);
+            }
+        }
+    }
+
+    function showManualCopy(text) {
+        window.prompt('مرورگر اجازه کپی خودکار نداد. متن زیر را کپی کنید:', text);
+    }
+
+    function showCopied(btn, text) {
+        if (btn) {
+            if (!btn.dataset.orig) {
+                btn.dataset.orig = btn.textContent;
+            }
+            btn.textContent = '✅ کپی شد';
+            btn.classList.add('copied');
+
+            clearTimeout(btn._timer);
+            btn._timer = setTimeout(() => {
+                btn.textContent = btn.dataset.orig;
+                btn.classList.remove('copied');
+            }, 1800);
+        }
+
+        const toast = document.getElementById('toast');
+        toast.textContent = `✅ کپی شد: ${text}`;
+        toast.classList.add('show');
+
+        clearTimeout(toast._timer);
+        toast._timer = setTimeout(() => {
+            toast.classList.remove('show');
+        }, 1800);
+    }
+
+    function renderServers(list, containerId, countId) {
+        const container = document.getElementById(containerId);
+        document.getElementById(countId).textContent = list.length + " سرور";
+
+        list.forEach(server => {
+            const row = document.createElement('div');
+            row.className = 'server-row';
+
+            const span = document.createElement('span');
+            span.className = 'server-address';
+            span.textContent = server;
+            span.title = 'برای کپی کلیک کنید';
+            span.addEventListener('click', () => copyText(server, btn));
+
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'copy-btn';
+            btn.textContent = '📋 کپی';
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                copyText(server, btn);
+            });
+
+            row.appendChild(span);
+            row.appendChild(btn);
+            container.appendChild(row);
+        });
+    }
+
+    // اتصال رویداد کلیک به دکمه‌های بخش مشخصات اتصال
+    document.querySelectorAll('[data-copy]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            copyText(btn.getAttribute('data-copy'), btn);
+        });
+    });
+
+    function updateSyncTime() {
+        const now = new Date();
+        const timeStr = now.toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' });
+        const dateStr = now.toLocaleDateString('fa-IR');
+        document.getElementById('syncTime').textContent = `${dateStr} - ساعت ${timeStr}`;
+    }
+
+    renderServers(japanServers, 'jpList', 'jpCount');
+    renderServers(croatiaServers, 'hrList', 'hrCount');
+    updateSyncTime();
+</script>
+
+</body>
+</html>
